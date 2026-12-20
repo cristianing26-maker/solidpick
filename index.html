@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>SolidPick</title>
+<style>
+:root{--bg:#f4f6f9;--card:#fff;--tx:#14202e;--mu:#5b6b7c;--ln:#e1e6ec;--ac:#0a8f5b;--acbg:#e3f5ec;--wa:#b45309;--wabg:#fdf0dc;--rd:#b42318}
+@media(prefers-color-scheme:dark){:root{--bg:#0e141b;--card:#172029;--tx:#e8eef4;--mu:#93a3b4;--ln:#26333f;--ac:#3ddc97;--acbg:#12372a;--wa:#f5b45a;--wabg:#3a2a12;--rd:#ff8a80;color-scheme:dark}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.45 system-ui,sans-serif}
+main{max-width:640px;margin:0 auto;padding:16px 14px 40px}h1{font-size:22px;margin:4px 0}.sub{color:var(--mu);font-size:14px;margin:0 0 12px}
+.note{background:var(--wabg);color:var(--wa);border-radius:12px;padding:10px 12px;font-size:13px;margin-bottom:12px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:8px}.chip{flex:none;border:1px solid var(--ln);background:var(--card);color:var(--tx);border-radius:999px;padding:7px 13px;font-size:14px;cursor:pointer}.chip.on{background:var(--ac);color:#fff;border-color:var(--ac)}
+h2{font-size:15px;color:var(--mu);margin:18px 0 8px}.card{background:var(--card);border:1px solid var(--ln);border-radius:16px;padding:14px;margin-bottom:12px}
+.lg{font-size:12px;color:var(--mu)}.tm{font-size:17px;font-weight:650;margin:4px 0 10px}.row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0}
+.st{border:1px solid var(--ln);border-radius:10px;padding:8px;text-align:center}.st span{display:block;font-size:11px;color:var(--mu)}.st strong{font-size:16px}
+.mk{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--ln);font-size:14px}
+.inp{width:90px;padding:7px;border:1px solid var(--ln);border-radius:8px;background:var(--bg);color:var(--tx);font-size:16px}small{color:var(--mu)}footer{font-size:12px;color:var(--mu);margin-top:18px}
+</style></head><body><main>
+<h1>SolidPick</h1><p class="sub" id="up">Cargando partidos…</p>
+<div class="note"><b>Ningún pronóstico es seguro.</b> Son probabilidades de un modelo estadístico. Escribe la cuota de tu casa para ver si hay ventaja.</div>
+<div class="chips" id="chips"></div><div id="list"></div>
+<footer>Modelo de Poisson sobre goles a favor y en contra de la temporada, con ventaja de local. No incluye bajas ni rotaciones y no está validado con datos históricos. Solo informativo. Apuesta solo lo que puedas permitirte perder. Mayores de 18 años.</footer></main>
+<script>
+var LGH=1.08,K=6,D=0,M=[];
+var CH=[["Hoy",0],["Mañana",1],["Próximos 3 días",3]];
+function pm(l,n){var f=1;for(var i=2;i<=n;i++)f*=i;return Math.exp(-l)*Math.pow(l,n)/f}
+function st(x,L){return[(x[1]+K*L)/(x[0]+K)/L,(x[2]+K*L)/(x[0]+K)/L]}
+function calc(m){var L=m.avg,A=st(m.hs,L),B=st(m.as,L),lh=L*A[0]*B[1]*LGH,la=L*B[0]*A[1]/LGH,r={h:0,x:0,a:0,o05:0,o15:0,u45:0,u35:0,btts:0};
+for(var i=0;i<12;i++)for(var j=0;j<12;j++){var p=pm(lh,i)*pm(la,j);if(i>j)r.h+=p;else if(i==j)r.x+=p;else r.a+=p;if(i+j>=1)r.o05+=p;if(i+j>=2)r.o15+=p;if(i+j<=4)r.u45+=p;if(i+j<=3)r.u35+=p;if(i&&j)r.btts+=p}
+r.lh=lh;r.la=la;return r}
+var f1=function(x){return(x*100).toFixed(1)};
+function chips(){var c=document.getElementById("chips");c.innerHTML="";CH.forEach(function(x){var b=document.createElement("button");b.className="chip"+(D===x[1]?" on":"");b.textContent=x[0];b.onclick=function(){D=x[1];chips();draw()};c.appendChild(b)})}
+function inDay(m){var t=new Date(m.date),n=new Date(),s=new Date(n.getFullYear(),n.getMonth(),n.getDate()),e=(t-s)/864e5;return D===3?e>=0&&e<4:e>=D&&e<D+1}
+function draw(){var L=document.getElementById("list");L.innerHTML="";var g={};
+M.filter(function(m){return m.hs&&m.as&&m.hs[0]>=5&&m.as[0]>=5&&inDay(m)}).forEach(function(m){(g[m.comp]=g[m.comp]||[]).push(m)});
+var ks=Object.keys(g);if(!ks.length){L.innerHTML='<p class="sub">No hay partidos con datos suficientes para este día.</p>';return}
+ks.forEach(function(k){var h=document.createElement("h2");h.textContent=k;L.appendChild(h);g[k].forEach(function(m,n){var c=calc(m);
+var mk=[["Más de 0,5 goles",c.o05],["Menos de 4,5 goles",c.u45],["Más de 1,5 goles",c.o15],["Menos de 3,5 goles",c.u35],["1X: "+m.home+" o empate",c.h+c.x],["X2: "+m.away+" o empate",c.x+c.a],["Gana "+m.home,c.h],["Gana "+m.away,c.a]].sort(function(a,b){return b[1]-a[1]}).slice(0,3);
+var d=document.createElement("div");d.className="card";
+d.innerHTML='<div class="lg">'+new Date(m.date).toLocaleString("es",{weekday:"short",day:"numeric",hour:"2-digit",minute:"2-digit"})+'</div><div class="tm">'+m.home+' vs '+m.away+'</div><div class="row"><div class="st"><span>Gana local</span><strong>'+f1(c.h)+' %</strong></div><div class="st"><span>Empate</span><strong>'+f1(c.x)+' %</strong></div><div class="st"><span>Gana visit.</span><strong>'+f1(c.a)+' %</strong></div></div><b style="font-size:14px">Mercados más probables</b>'+
+mk.map(function(x,i){var id="o"+m.id+"_"+i;return'<div class="mk"><span><b>'+x[0]+'</b><br><small>Prob. '+f1(x[1])+' % · cuota justa '+(1/x[1]).toFixed(2)+'</small></span><span><input class="inp" id="'+id+'" inputmode="decimal" placeholder="Tu cuota" data-p="'+x[1]+'"><br><small id="'+id+'r"></small></span></div>'}).join("");
+d.querySelectorAll(".inp").forEach(function(i){i.oninput=function(){var q=parseFloat(i.value.replace(",",".")),o=document.getElementById(i.id+"r");if(!(q>1)){o.textContent="";return}var e=(parseFloat(i.dataset.p)*q-1)*100;o.innerHTML=e>=3?'<span style="color:var(--ac)">Ventaja +'+e.toFixed(1)+' %</span>':e>=0?'<span style="color:var(--wa)">Ventaja mínima '+e.toFixed(1)+' %</span>':'<span style="color:var(--rd)">Sin ventaja '+e.toFixed(1)+' %</span>'}});
+L.appendChild(d)})})}
+fetch("/api/matches").then(function(r){return r.json()}).then(function(j){if(j.error)throw new Error(j.error);M=j.matches;document.getElementById("up").textContent="Actualizado "+new Date(j.updated).toLocaleString("es");chips();draw()}).catch(function(e){document.getElementById("up").textContent="Error: "+e.message});
+</script></body></html>
